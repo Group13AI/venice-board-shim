@@ -1,0 +1,35 @@
+name: board-sync
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch topic
+        run: |
+          curl -sf "https://ntfy.sh/venice-egress-7f3a/json?poll=1&since=12h" -o raw.ndjson || true
+          wc -l raw.ndjson
+      - name: generate shim
+        run: |
+          mkdir -p board
+          if [ -s raw.ndjson ]; then
+            jq -s -c '[.[] | select(.event=="message") | {id,title,message,time}]' raw.ndjson > arr.json
+          else
+            echo '[]' > arr.json
+          fi
+          printf 'window.BOARD=%s;\n' "$(cat arr.json)" > board/board.js
+          head -c 300 board/board.js
+      - name: commit if changed
+        run: |
+          rm -f raw.ndjson arr.json
+          git config user.name "board-sync"
+          git config user.email "board-sync@users.noreply.github.com"
+          git add board/board.js
+          git diff --cached --quiet && echo "no change" && exit 0
+          git commit -m "sync $(date -u +%FT%TZ)"
+          git push
