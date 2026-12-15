@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: repo-write
+  cancel-in-progress: false
 jobs:
   relay:
     runs-on: ubuntu-latest
