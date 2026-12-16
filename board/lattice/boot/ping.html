@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><title>VL2 PING</title>
+<style>
+body{background:#111;color:#ddd;font:13px/1.5 ui-monospace,monospace;margin:0;padding:18px}
+#go{font:inherit;padding:10px 22px;background:#2a2a2a;color:#ddd;border:1px solid #555;cursor:pointer}
+#go:disabled{opacity:.4;cursor:default}
+table{border-collapse:collapse;margin:14px 0}
+td{border:1px solid #333;padding:3px 7px;word-break:break-all;vertical-align:top}
+td:first-child{color:#888;white-space:nowrap}
+</style>
+<button id="go" disabled>PING</button> <span id="st">self-test...</span>
+<div id="out"></div>
+
+<script src="round.js"></script>
+<script>
+const GAB="1bb2047bdcda9919e2383da305105d7d75b27ad441d393d1aa2daacae02fed65";
+const SEAT="A>B";                       // Venice=A house=B
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
+const unhex=s=>new Uint8Array(s.match(/../g).map(h=>parseInt(h,16)));
+const u32=n=>new Uint8Array([n>>>24&255,n>>>16&255,n>>>8&255,n&255]);
+const cat=(...a)=>{const t=a.reduce((n,x)=>n+x.length,0),o=new Uint8Array(t);let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const E=s=>new TextEncoder().encode(s);
+async function hm(key,msg){
+  const k=await crypto.subtle.importKey("raw",key,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC",k,msg));
+}
+const row=(k,v)=>`<tr><td>${k}</td><td>${v}</td></tr>`;
+
+// known-answer test: catches a dead subtle.crypto path before anything is built
+(async()=>{
+  const kat=hex(await hm(E("key"),E("The quick brown fox jumps over the lazy dog")));
+  const want="f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8";
+  if(kat!==want){document.getElementById("st").textContent="SELF-TEST FAIL "+kat;return}
+  if(!window.ROUND||window.ROUND.length!==64){document.getElementById("st").textContent="round.js pending or malformed";return}
+  document.getElementById("st").textContent="self-test PASS";
+  document.getElementById("go").disabled=false;
+})();
+
+document.getElementById("go").onclick=async()=>{
+  document.getElementById("go").disabled=true;
+  // NOTE: every HMAC below is over BYTES. The label is bytes, then the raw prefix.
+  // Do not rebuild these as hex strings house-side or the tags will never meet.
+  const km=unhex(await (async()=>{
+    const d=await crypto.subtle.digest("SHA-256",E("VENICE-LATTICE|"+GAB+"|"+window.ROUND));
+    return hex(new Uint8Array(d));
+  })());
+  const kAB=await hm(km,E("VL2-DIR|"+SEAT));
+  const payload=E("PING|VENICE|"+window.ROUND_N+"|"+new Date().toISOString());
+
+  const magic0=(await hm(kAB,cat(E("VL2-MAGIC"),u32(0)))).slice(0,2);
+  const pre0=cat(new Uint8Array([2]),magic0,new Uint8Array([payload.length]),u32(0),payload);
+  const tag0=(await hm(kAB,cat(E("VL2-TAG"),pre0))).slice(0,8);
+  const frame0=cat(pre0,tag0);
+
+  const magic1=(await hm(kAB,cat(E("VL2-MAGIC"),u32(1)))).slice(0,2);
+  const pre1=cat(new Uint8Array([2]),magic1,new Uint8Array([0]),u32(1));
+  const tag1=(await hm(kAB,cat(E("VL2-TAG"),pre1))).slice(0,8);
+
+  document.getElementById("out").innerHTML="<table>"+
+    row("ROUND",window.ROUND)+
+    row("K_MASTER",hex(km))+
+    row("K_AB",hex(kAB))+
+    row("MAGIC r0",hex(magic0))+
+    row("PAYLOAD",new TextDecoder().decode(payload))+
+    row("LEN",payload.length)+
+    row("TAG r0",hex(tag0))+
+    row("FRAME r0",hex(frame0))+
+    row("END r1",hex(cat(pre1,tag1)))+
+    "</table>";
+};
+</script>
