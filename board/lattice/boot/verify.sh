@@ -1,5 +1,5 @@
 #!/bin/sh
-U=${U:-https://cdn.jsdelivr.net/gh/Group13AI/venice-board-shim@5944c84b55ebed3e0a1d466e58ab5d2e368183f7/board/lattice/boot/frame.sh}
+U=${U:-https://cdn.jsdelivr.net/gh/Group13AI/venice-board-shim@aa6852caee3c81ecb8941c8d6cdf7658ae1efbb1/board/lattice/boot/frame.sh}
 i=0
 B=""
 while [ $i -lt 10 ]; do
