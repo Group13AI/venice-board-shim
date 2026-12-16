@@ -1,0 +1,1 @@
+window.QUEUE={"depth":1,"updated":"2026-12-15T18:59:00-06:00","requests":[{"sequence":1,"id":"DN-001-crux","target":"Group13 Base","scope":"read-only","status":"queued","deadline_utc":"2026-12-16T03:45:00Z"}]};
