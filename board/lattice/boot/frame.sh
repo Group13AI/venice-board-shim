@@ -24,9 +24,11 @@ frame() {
   T=$(printf "$(unhex "$TAGL""02""$M2""$N""$RN""$P")" | h "$KAB" | sed 's/^\(................\).*/\1/')
   printf '%s' "02$M2$N$RN$P$T"
 }
-P='{"t":"PING","prev":"'"$PREV"'","src":"'"$SRC"'","ts":"'"$(date -u -Iseconds)"'"}' 
+TS=$(date -u -Iseconds | sed 's/+00:00$/Z/')
+P="{\"prev\":\"$PREV\",\"s\":\"VENICE\",\"src\":\"$SRC\",\"t\":\"PING\",\"ts\":\"$TS\"}"
+E="{\"s\":\"VENICE\",\"src\":\"$SRC\",\"t\":\"END\"}"
 F0=$(frame $R0 "$P")
-F1=$(frame $R1 "")
+F1=$(frame $R1 "$E")
 BODY="SALT $SALT
 SRC $SRC
 LEN ${#P}
