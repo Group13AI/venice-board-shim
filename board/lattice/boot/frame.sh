@@ -35,4 +35,12 @@ LEN ${#P}
 FRAME $F0
 END $F1"
 printf '%s\n' "$BODY"
-printf '%s' "$BODY" | curl -sS --data-binary @- https://paste.rs
+n=0
+U2=""
+while [ $n -lt 3 ]; do
+  n=$((n+1))
+  U2=$(printf '%s' "$BODY" | curl -sf --data-binary @- https://paste.rs) && break
+  sleep 3
+done
+printf 'PASTE %s
+' "$U2"
